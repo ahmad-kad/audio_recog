@@ -23,11 +23,24 @@
 // (all little-endian, 0xFFFF for an unknown angle). doa_deg and speech come
 // from DOA_VALUE; free_deg and auto_deg are the free-running and auto-select
 // beam azimuths; energy is the auto-select beam's speech energy.
+//
+// Wi-Fi (protocol 4): the XIAO joins the network named in wifi_secrets.h
+// (git-ignored; copy wifi_secrets.h.example, which lists one or more networks) and serves the same commands and
+// frames on TCP port 8765, one client at a time, as respeaker-xiao.local.
+// Joining never blocks audio; if the network is missing, USB works as before.
+// 'N' asks for Wi-Fi status: reply 0xA5 0x5E, connected u8, ip[4], rssi i8.
 #include <Wire.h>
+#include <WiFi.h>
+#include <ESPmDNS.h>
+#include <lwip/sockets.h>
 #include <esp_task_wdt.h>
 #include "AudioTools.h"
+#include "wifi_secrets.h"
 
-constexpr uint8_t PROTOCOL_VERSION = 3;
+constexpr uint8_t PROTOCOL_VERSION = 4;
+constexpr uint16_t TCP_PORT = 8765;
+constexpr char HOSTNAME[] = "respeaker-xiao";
+constexpr uint32_t WIFI_RETRY_MS = 10000;
 constexpr uint32_t WATCHDOG_MS = 3000;  // reboot if loop() stalls, e.g. I2S clocks stop
 constexpr uint32_t I2S_RATE = 48000;
 constexpr int DECIMATE = 3;           // 48 kHz -> 16 kHz
@@ -38,6 +51,7 @@ constexpr uint8_t MAGIC[2] = {0xA5, 0x5A};
 constexpr uint8_t REPLY_MAGIC[2] = {0xA5, 0x5B};
 constexpr uint8_t DOA_MAGIC[2] = {0xA5, 0x5C};
 constexpr uint8_t VERSION_MAGIC[2] = {0xA5, 0x5D};
+constexpr uint8_t WIFI_MAGIC[2] = {0xA5, 0x5E};
 constexpr int DOA_EVERY = 4;  // 60 ms
 constexpr uint8_t STATUS_RETRY = 64;
 constexpr uint8_t XVF_ADDR = 0x2C;
@@ -50,7 +64,18 @@ uint8_t frame[2 + FRAME_SAMPLES * 2];
 float taps[TAPS];
 float history[TAPS] = {0};
 int head = 0;
-bool streaming = false;
+// One per transport: USB serial and the TCP client.
+struct Link {
+  Stream* io;
+  bool streaming;
+};
+WiFiServer server(TCP_PORT);
+WiFiClient client;
+Link usb = {&Serial, false};
+Link net = {&client, false};
+uint32_t lastWifiTry = 0;
+size_t wifiIndex = 0;  // which entry of WIFI_NETWORKS is being tried
+bool mdnsUp = false;
 int channel = 0;
 int framesSinceDoa = 0;
 
@@ -98,6 +123,14 @@ void setup() {
   cfg.is_master = false;  // XVF3800 is clock master
   bus.begin(cfg);
 
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname(HOSTNAME);
+  WiFi.setSleep(false);  // power save adds tens of ms of latency
+  WiFi.begin(WIFI_NETWORKS[0].ssid, WIFI_NETWORKS[0].password);  // returns at once
+  lastWifiTry = millis();
+  server.begin();
+  server.setNoDelay(true);
+
   frame[0] = MAGIC[0];
   frame[1] = MAGIC[1];
 
@@ -108,10 +141,43 @@ void setup() {
   esp_task_wdt_add(NULL);
 }
 
-void sendReply(uint8_t status, const uint8_t* data, uint8_t n) {
+void sendReply(Link& to, uint8_t status, const uint8_t* data, uint8_t n) {
   uint8_t head[4] = {REPLY_MAGIC[0], REPLY_MAGIC[1], n, status};
-  Serial.write(head, sizeof(head));
-  if (n) Serial.write(data, n);
+  to.io->write(head, sizeof(head));
+  if (n) to.io->write(data, n);
+}
+
+// Wi-Fi housekeeping, called every loop. Never waits.
+void serviceWifi() {
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (!up && millis() - lastWifiTry > WIFI_RETRY_MS) {
+    lastWifiTry = millis();
+    // Not joined within the window: try the next network in the list.
+    wifiIndex = (wifiIndex + 1) % (sizeof(WIFI_NETWORKS) / sizeof(WIFI_NETWORKS[0]));
+    WiFi.disconnect();
+    WiFi.begin(WIFI_NETWORKS[wifiIndex].ssid, WIFI_NETWORKS[wifiIndex].password);
+  }
+  if (up && !mdnsUp) mdnsUp = MDNS.begin(HOSTNAME) && MDNS.addService("respeaker", "tcp", TCP_PORT);
+  if (!up) mdnsUp = false;
+  if (!client.connected()) {
+    net.streaming = false;
+    WiFiClient fresh = server.accept();
+    if (fresh) {
+      client = fresh;
+      client.setNoDelay(true);
+      timeval tv = {0, 20000};  // a stalled TCP peer must not block I2S
+      setsockopt(client.fd(), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+      client.setTimeout(50);
+    }
+  }
+}
+
+// Room for n bytes without stalling I2S. USB drops the frame when its buffer is
+// full; TCP's write is bounded by the 20 ms send timeout set on accept
+// (WiFiClient::availableForWrite is not reliable on this core).
+bool canWrite(Link& to, size_t n) {
+  if (to.io == &Serial) return Serial.availableForWrite() >= (int)n;
+  return client.connected();
 }
 
 // Returns the XVF3800 status byte (0 ok, 64 retry) or 0xFF on a bus error.
@@ -139,10 +205,10 @@ uint8_t xvfReadInto(uint8_t resid, uint8_t cmd, uint8_t n, uint8_t* data) {
   return status;
 }
 
-void xvfRead(uint8_t resid, uint8_t cmd, uint8_t n) {
+void xvfRead(Link& to, uint8_t resid, uint8_t cmd, uint8_t n) {
   uint8_t data[MAX_PARAM] = {0};
   uint8_t status = xvfReadInto(resid, cmd, n, data);
-  sendReply(status, data, n);
+  sendReply(to, status, data, n);
 }
 
 uint16_t toDegrees(float radians) {
@@ -169,39 +235,50 @@ void sendDirection() {
                      (uint8_t)(freeDeg & 0xFF), (uint8_t)(freeDeg >> 8),
                      (uint8_t)(autoDeg & 0xFF), (uint8_t)(autoDeg >> 8)};
   memcpy(out + 9, &energy[3], 4);
-  if (Serial.availableForWrite() >= (int)sizeof(out)) Serial.write(out, sizeof(out));
+  for (Link* l : {&usb, &net}) {
+    if (l->streaming && canWrite(*l, sizeof(out))) l->io->write(out, sizeof(out));
+  }
 }
 
-void xvfWrite(uint8_t resid, uint8_t cmd, uint8_t n, const uint8_t* data) {
+void xvfWrite(Link& to, uint8_t resid, uint8_t cmd, uint8_t n, const uint8_t* data) {
   Wire.beginTransmission(XVF_ADDR);
   Wire.write(resid);
   Wire.write(cmd);
   Wire.write(n);
   Wire.write(data, n);
-  sendReply(Wire.endTransmission() == 0 ? 0 : 0xFF, nullptr, 0);
+  sendReply(to, Wire.endTransmission() == 0 ? 0 : 0xFF, nullptr, 0);
 }
 
-void handleCommands() {
-  while (Serial.available()) {
+void handleCommands(Link& from) {
+  Stream& in = *from.io;
+  while (in.available()) {
     uint8_t hdr[3];
     uint8_t data[MAX_PARAM];
-    switch (Serial.read()) {
-      case 'S': streaming = true; break;
-      case 'X': streaming = false; break;
+    switch (in.read()) {
+      case 'S': from.streaming = true; break;
+      case 'X': from.streaming = false; break;
       case 'L': channel = 0; break;
       case 'R': channel = 1; break;
       case 'V': {
         uint8_t out[3] = {VERSION_MAGIC[0], VERSION_MAGIC[1], PROTOCOL_VERSION};
-        Serial.write(out, sizeof(out));
+        from.io->write(out, sizeof(out));
+        break;
+      }
+      case 'N': {
+        IPAddress ip = WiFi.localIP();
+        bool up = WiFi.status() == WL_CONNECTED;
+        uint8_t out[8] = {WIFI_MAGIC[0], WIFI_MAGIC[1], up, ip[0], ip[1], ip[2], ip[3],
+                          (uint8_t)(int8_t)(up ? WiFi.RSSI() : 0)};
+        from.io->write(out, 8);
         break;
       }
       case 'Q':
-        if (Serial.readBytes(hdr, 3) == 3) xvfRead(hdr[0], hdr[1], hdr[2]);
+        if (in.readBytes(hdr, 3) == 3) xvfRead(from, hdr[0], hdr[1], hdr[2]);
         break;
       case 'W':
-        if (Serial.readBytes(hdr, 3) == 3 && hdr[2] <= MAX_PARAM &&
-            Serial.readBytes(data, hdr[2]) == hdr[2]) {
-          xvfWrite(hdr[0], hdr[1], hdr[2], data);
+        if (in.readBytes(hdr, 3) == 3 && hdr[2] <= MAX_PARAM &&
+            in.readBytes(data, hdr[2]) == hdr[2]) {
+          xvfWrite(from, hdr[0], hdr[1], hdr[2], data);
         }
         break;
     }
@@ -210,7 +287,9 @@ void handleCommands() {
 
 void loop() {
   esp_task_wdt_reset();
-  handleCommands();
+  serviceWifi();
+  handleCommands(usb);
+  if (client.connected()) handleCommands(net);
 
   bus.write((uint8_t*)tx, sizeof(tx));
   size_t got = bus.readBytes((uint8_t*)rx, sizeof(rx));
@@ -226,9 +305,9 @@ void loop() {
     frame[2 + i * 2] = s & 0xFF;
     frame[3 + i * 2] = (s >> 8) & 0xFF;
   }
-  if (!streaming) return;
-  if (Serial.availableForWrite() >= (int)sizeof(frame)) {
-    Serial.write(frame, sizeof(frame));
+  if (!usb.streaming && !net.streaming) return;
+  for (Link* l : {&usb, &net}) {
+    if (l->streaming && canWrite(*l, sizeof(frame))) l->io->write(frame, sizeof(frame));
   }
   if (++framesSinceDoa >= DOA_EVERY) {
     framesSinceDoa = 0;

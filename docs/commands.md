@@ -58,6 +58,8 @@ The hammer or the tool has to be in the sentence, unless the word is "fetch" by 
 | retrieve the tool |
 | get the tool |
 
+A lone "fetch" is also accepted as "patch", "touch", "catch", "fetched", "fetching", "etch", or "sketch", which are what Whisper often hears. They count only as the whole utterance; "patch the tire" is not a command.
+
 ## Come
 
 | Say this | Also heard as |

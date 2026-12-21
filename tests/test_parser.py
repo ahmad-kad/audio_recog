@@ -65,6 +65,11 @@ parser = CommandParser()
         ("hear", Intent.COME),
         ("over hear", Intent.COME),
         ("weight", Intent.STAY),
+        ("fetch", Intent.FETCH),
+        ("Patch.", Intent.FETCH),
+        ("touch", Intent.FETCH),
+        ("catch", Intent.FETCH),
+        ("fetched", Intent.FETCH),
     ],
 )
 def test_spec_commands(text, intent):
@@ -155,3 +160,15 @@ def test_stop_following_is_stay():
     result = parser.parse("stop following me")
     assert result.kind == "command"
     assert result.intent is Intent.STAY
+
+
+@pytest.mark.parametrize("text", ["patch the tire", "touch the wall", "I will catch it", "a sketch of it"])
+def test_fetch_aliases_only_apply_to_the_lone_word(text):
+    assert parser.parse(text).kind != "command"
+
+
+def test_alias_fires_early_like_fetch():
+    from rover_voice.nlu.spotter import spot_command
+
+    spotted = spot_command(parser, "patch", 0.0)
+    assert spotted is not None and spotted.intent is Intent.FETCH

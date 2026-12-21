@@ -31,6 +31,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("x", default_value="0.0"),
         DeclareLaunchArgument("y", default_value="0.0"),
         DeclareLaunchArgument("z", default_value="0.0"),
+        DeclareLaunchArgument("led", default_value="true"),
     ]
     voice = Node(
         package="rover_voice_ros",
@@ -66,4 +67,16 @@ def generate_launch_description() -> LaunchDescription:
             "--child-frame-id", LaunchConfiguration("frame_id"),
         ],
     )
-    return LaunchDescription([*args, voice, transform])
+    # Spoken LED colors for the Pi strip; the Pi's address comes from LED_HOST.
+    led = Node(
+        package="rover_voice_ros",
+        executable="led_node",
+        name="rover_voice_led",
+        namespace=LaunchConfiguration("namespace"),
+        condition=IfCondition(LaunchConfiguration("led")),
+        output="screen",
+        emulate_tty=True,
+        respawn=True,
+        respawn_delay=5.0,
+    )
+    return LaunchDescription([*args, voice, transform, led])

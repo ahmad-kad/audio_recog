@@ -61,7 +61,7 @@ Details and measurements are in `docs/respeaker.md`.
 - The core board's side USB-C port only supplies power. Data goes through the XIAO's port.
 - ROS angles follow REP-103: radians, 0 ahead, positive to the left. The project's own `direction_deg` is clockwise from the front. `mapping.ros_yaw` converts; do not mix them.
 - Changing a `.msg` file breaks subscribers on other machines. Add fields rather than renaming, and bump the package version in both `package.xml` files.
-- The bridge protocol is versioned (`PROTOCOL_VERSION`, currently 3). Change the firmware and `serial_capture.py` together and bump both, then reflash. The app refuses a mismatched bridge.
+- The bridge protocol is versioned (`PROTOCOL_VERSION`, currently 4). Change the firmware and `serial_capture.py` together and bump both, then reflash. The app refuses a mismatched bridge.
 - The XIAO's hardware USB serial has a 256-byte TX buffer by default. The firmware raises it to 8192 bytes; a 482-byte frame never sends without that.
 - XVF3800 I2C reads often return status 64 (busy). Retry.
 - The board has no RGB LEDs. `LED_*` writes are acknowledged but do nothing.

@@ -154,7 +154,7 @@ The node publishes `command`, `state`, `utterance`, `reply`, `sound_direction`, 
 
 | From | To | Contract |
 |---|---|---|
-| XIAO firmware | `serial_capture.py` | protocol version 3. Audio `A5 5A`, direction `A5 5C`, version `A5 5D`. |
+| XIAO firmware | `serial_capture.py` | protocol version 4. Audio `A5 5A`, direction `A5 5C`, version `A5 5D`, Wi-Fi status `A5 5E`. |
 | `LiveDecoder` | `RoverSession` | one transcript, plus optional direction and start time |
 | `RoverSession` | listeners | events in `events.py`. Console lines stay stable; tests and the README quote them. |
 | `mapping.py` | ROS messages | intent string, confidence, slots, REP-103 yaw, stamp |

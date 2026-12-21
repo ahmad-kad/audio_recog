@@ -162,12 +162,14 @@ class DirectionTracker:
         return circular_mean([s.doa for s in recent if s.speech and s.doa is not None])
 
     def speech_seen_since(self, start: float) -> bool:
-        """True once the array reports speech energy on any sample since start.
+        """True once the array reports speech on any sample since start.
 
-        The energy rises in the same 60 ms window as the loudness gate and
-        falls about 0.1 s after speech, so it adds no delay to commands.
+        Either the auto-select beam's speech energy is above zero (it rises in
+        the same 60 ms window as the loudness gate and falls about 0.1 s after
+        speech), or the DOA speech flag is set. Quiet or short words often
+        raise only the flag, so energy alone dropped real commands.
         """
-        return any(s.energy > 0 for s in self.samples_since(start))
+        return any(s.energy > 0 or s.speech for s in self.samples_since(start))
 
     def from_speaker_since(self, start: float, tolerance: float = 35.0) -> bool:
         """True when speech since start came from the rover's own speaker."""

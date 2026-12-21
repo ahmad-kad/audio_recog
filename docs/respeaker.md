@@ -78,6 +78,7 @@ The host sends single bytes to control the bridge:
 | `V` | report the protocol version |
 | `Q` resid cmd n | read n bytes of an XVF3800 parameter |
 | `W` resid cmd n data | write n bytes to an XVF3800 parameter |
+| `N` | report Wi-Fi status (`A5 5E` frame) |
 
 The bridge sends three kinds of frame:
 
@@ -86,11 +87,22 @@ The bridge sends three kinds of frame:
 | `A5 5A` | 240 × int16 audio samples (15 ms at 16 kHz) |
 | `A5 5B` | n, status, n data bytes (reply to `Q` or `W`) |
 | `A5 5C` | DOA u16, speech u8, free beam u16, auto beam u16, auto beam speech energy f32 |
-| `A5 5D` | protocol version u8 (currently 3) |
+| `A5 5D` | protocol version u8 (currently 4) |
+| `A5 5E` | connected u8, IPv4 (4 bytes), RSSI i8 |
 
 A beam angle of `0xFFFF` means unknown, which happens when the XVF3800 reports NaN. In a reply, status `0` means OK and `64` means busy, try again. The bridge retries direction reads itself. `0xFF` means an I2C bus error. `src/rover_voice/audio/serial_capture.py` is the host side.
 
 Change a frame or command on both sides together. Bump `PROTOCOL_VERSION` in the firmware and in `serial_capture.py` at the same time, so a mismatched pair fails loudly instead of misreading data.
+
+## Wi-Fi
+
+The bridge also joins a Wi-Fi network and serves the same commands and frames over TCP, so the Jetson or Mac can read the array without a USB cable to the XIAO.
+
+- Copy `firmware/xiao_mic_bridge/wifi_secrets.h.example` to `wifi_secrets.h` and list your networks. The bridge tries them in order, 10 s each, until one joins. The file is git-ignored. Reflash with `scripts/flash_bridge` after any change.
+- The XIAO is 2.4 GHz only. On an iPhone hotspot, turn on Maximize Compatibility.
+- It answers as `respeaker-xiao.local`, TCP port 8765, one client at a time. Send `S` to stream, as over USB.
+- USB and TCP stream independently. Joining never blocks audio, and without a network USB works as before.
+- It has no SSH or shell. Check status with `N` over either link.
 
 ## XVF3800 parameters in use
 

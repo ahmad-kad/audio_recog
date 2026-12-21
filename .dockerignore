@@ -1,0 +1,13 @@
+.git
+.venv
+build
+install
+log
+logs
+__pycache__
+.pytest_cache
+.mypy_cache
+*.wav
+*.aiff
+firmware/**/wifi_secrets.h
+.doa_calibration.json

@@ -53,7 +53,7 @@ Wrong commands and missed commands.
 - [ ] Recalibrate direction after the array is remounted. An old `.doa_calibration.json` points the wrong way and will hide the astronaut or treat them as the speaker.
 - [ ] Do not put the chat model on the command path. It has been tried. It labels too many lines as Come.
 - [ ] Whisper `initial_prompt` stays off. It biased short audio toward "follow".
-- [ ] Protocol and messages: firmware and `serial_capture.py` stay on version 3 together. ROS fields are added, not renamed.
+- [ ] Protocol and messages: firmware and `serial_capture.py` stay on version 4 together. ROS fields are added, not renamed.
 
 ## Chat with the rover
 

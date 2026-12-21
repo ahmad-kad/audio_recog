@@ -15,3 +15,9 @@ dist/
 build/
 install/
 log/
+
+# Wi-Fi credentials for the XIAO firmware
+firmware/**/wifi_secrets.h
+
+# Docker
+calibration/.doa_calibration.json

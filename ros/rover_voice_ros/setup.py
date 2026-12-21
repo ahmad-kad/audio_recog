@@ -23,6 +23,7 @@ setup(
     entry_points={
         "console_scripts": [
             "voice_node = rover_voice_ros.node:main",
+            "led_node = rover_voice_ros.led_node:main",
         ],
     },
 )

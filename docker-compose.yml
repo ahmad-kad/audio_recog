@@ -1,0 +1,27 @@
+# Voice node with the reSpeaker/XIAO plugged into this computer.
+#   docker compose build
+#   docker compose up
+# First start downloads the speech models into the `models` volume.
+services:
+  rover-voice:
+    build: .
+    image: rover-voice
+    network_mode: host        # ROS 2 discovery and the other rover containers
+    ipc: host
+    restart: unless-stopped
+    devices:
+      # The XIAO's port. Check with `ls -l /dev/serial/by-id/` (Espressif, not QinHeng);
+      # the by-id path has colons, which compose's host:container syntax cannot take.
+      - /dev/ttyACM0:/dev/xiao
+    group_add: ["dialout"]
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      # Pi Zero LED daemon, tried in order: USB link, then its name on the network.
+      - LED_HOST=${LED_HOST:-10.77.0.2,durian.local,172.20.10.7}
+    volumes:
+      - models:/models
+      - ./calibration:/calibration
+    # No sound card in the container, so replies are not spoken; they are published on /rover_voice/reply.
+    command: ["ros2", "launch", "rover_voice_ros", "voice.launch.py", "input:=/dev/xiao", "speak:=false"]
+volumes:
+  models:

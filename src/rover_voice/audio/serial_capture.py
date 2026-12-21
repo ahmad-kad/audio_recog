@@ -29,7 +29,7 @@ from rover_voice.errors import AudioDeviceError
 logger = logging.getLogger(__name__)
 
 # Must match PROTOCOL_VERSION in firmware/xiao_mic_bridge.
-PROTOCOL_VERSION = 3
+PROTOCOL_VERSION = 4
 ESPRESSIF_VID = 0x303A
 MAGIC = b"\xa5\x5a"
 DOA_MAGIC = b"\xa5\x5c"

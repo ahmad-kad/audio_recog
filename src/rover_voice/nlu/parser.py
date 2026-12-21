@@ -162,6 +162,14 @@ _BARE_HOMOPHONES = {
     "hell": "heel",
     "weight": "wait",
     "waite": "wait",
+    # Whisper's usual misses for a lone "fetch" (heard on the Jetson mic).
+    "patch": "fetch",
+    "touch": "fetch",
+    "catch": "fetch",
+    "fetched": "fetch",
+    "fetching": "fetch",
+    "etch": "fetch",
+    "sketch": "fetch",
 }
 
 
