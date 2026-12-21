@@ -105,3 +105,14 @@ def test_speech_from_the_rover_speaker_is_ignored_while_it_talks():
     session.speaker.echoing = lambda *args, **kwargs: True
     _speak_then_pause(decoder)
     assert session.last_intent is None
+
+
+def test_partial_transcripts_are_published_once_per_change():
+    from rover_voice.events import Partial
+
+    decoder, session, asr = _decoder("blue")
+    seen = []
+    session.events.subscribe(lambda event: seen.append(event) if isinstance(event, Partial) else None)
+    for _ in range(25):
+        decoder.feed(_tone())
+    assert seen == [Partial("blue")]  # many partial decodes, one event

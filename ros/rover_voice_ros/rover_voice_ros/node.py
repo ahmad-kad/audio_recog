@@ -34,6 +34,7 @@ from rover_voice.events import (
     Event,
     EventBus,
     Heard,
+    Partial,
     Reply,
     StateChanged,
     to_json,
@@ -76,6 +77,9 @@ class VoiceNode(Node):
         self.state_pub = self.create_publisher(String, "~/state", latched)
         self.utterance_pub = self.create_publisher(Utterance, "~/utterance", reliable)
         self.reply_pub = self.create_publisher(String, "~/reply", reliable)
+        self.partial_pub = self.create_publisher(
+            String, "~/partial", QoSProfile(depth=5, reliability=ReliabilityPolicy.BEST_EFFORT)
+        )
         self.events_pub = self.create_publisher(
             String, "~/events", QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE)
         )
@@ -150,6 +154,8 @@ class VoiceNode(Node):
                 msg = Utterance(**mapping.utterance_fields(event))
                 self._stamp(msg, event.started_at)
                 self.utterance_pub.publish(msg)
+            case Partial(text):
+                self.partial_pub.publish(String(data=text))
             case Reply(speech):
                 self.reply_pub.publish(String(data=speech))
             case StateChanged(command):

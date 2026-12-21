@@ -115,3 +115,22 @@ def test_client_reports_failure_and_falls_back_to_next_host():
 
 def test_otto_is_auto():
     assert parse_led("otto")[0] == "blue"
+
+
+def test_repeat_filter_skips_the_final_after_a_partial():
+    from rover_voice.led import RepeatFilter
+
+    repeats = RepeatFilter(window_s=1.0)
+    assert not repeats.is_repeat("blue", 10.0)
+    repeats.sent("blue", 10.0)
+    assert repeats.is_repeat("blue", 10.4)  # the final transcript of the same word
+    assert not repeats.is_repeat("red", 10.4)  # a different color goes through
+    assert not repeats.is_repeat("blue", 11.2)  # said again later
+
+
+def test_repeat_filter_only_remembers_successful_sends():
+    from rover_voice.led import RepeatFilter
+
+    repeats = RepeatFilter()
+    assert not repeats.is_repeat("blue", 5.0)  # nothing recorded: a lost packet is retried
+    assert not repeats.is_repeat("blue", 5.1)

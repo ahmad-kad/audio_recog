@@ -76,6 +76,26 @@ def parse_led(text: str) -> tuple[str, tuple[int, int, int]] | None:
     return None
 
 
+class RepeatFilter:
+    """Skip the same color sent again within a short window.
+
+    A color heard in a partial transcript is sent at once; the final transcript
+    of the same word arrives a moment later and must not send it twice. Only a
+    send that succeeded is remembered, so a lost packet can be retried.
+    """
+
+    def __init__(self, window_s: float = 1.2) -> None:
+        self.window_s = window_s
+        self._name: str | None = None
+        self._at = 0.0
+
+    def is_repeat(self, name: str, now: float) -> bool:
+        return name == self._name and now - self._at < self.window_s
+
+    def sent(self, name: str, now: float) -> None:
+        self._name, self._at = name, now
+
+
 class LedClient:
     """One UDP datagram per command; ledd answers after the strip updates."""
 

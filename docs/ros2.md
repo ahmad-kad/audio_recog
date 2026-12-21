@@ -54,6 +54,7 @@ Published:
 | `state` | `std_msgs/String` | reliable, transient local, depth 1 | the last command changes (`none` at start) |
 | `utterance` | `rover_voice_msgs/Utterance` | reliable, depth 10 | every transcript |
 | `reply` | `std_msgs/String` | reliable, depth 10 | the rover speaks |
+| `partial` | `std_msgs/String` | best effort, depth 5 | the transcript of speech still in progress changes (not final; the LED node uses it) |
 | `sound_direction` | `rover_voice_msgs/SoundDirection` | sensor data (best effort, depth 5) | about 16 Hz, reSpeaker only |
 | `events` | `std_msgs/String` | reliable, depth 50 | every event as JSON, the same as `--json` |
 | `/diagnostics` | `diagnostic_msgs/DiagnosticArray` | default | 1 Hz: input, listening, calibration, bridge reconnects, audio level |

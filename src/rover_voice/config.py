@@ -14,7 +14,7 @@ FRAME_MS = 30
 
 # Trailing silence required before an utterance is finalized.
 # Chat and unfinished phrases still wait for this. A stable command does not.
-ENDPOINT_SILENCE_S = 0.18
+ENDPOINT_SILENCE_S = float(os.environ.get("ROVER_ENDPOINT_SILENCE_S", "0.10"))
 # How often a live partial transcript is attempted while speech continues.
 PARTIAL_INTERVAL_S = 0.20
 # Do not send a clip to Whisper until this much speech is in it.

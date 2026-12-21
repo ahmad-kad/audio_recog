@@ -81,6 +81,17 @@ class Ignored:
 
 
 @dataclass(frozen=True)
+class Partial:
+    """A transcript of speech still in progress. Not final, and not printed.
+
+    Listeners that must act fast (the LED colors) use it; the final `Heard`
+    still follows.
+    """
+
+    text: str
+
+
+@dataclass(frozen=True)
 class SessionEnded:
     pass
 
@@ -94,6 +105,7 @@ Event = (
     | Reply
     | StateChanged
     | Ignored
+    | Partial
     | SessionEnded
 )
 Listener = Callable[[Event], None]

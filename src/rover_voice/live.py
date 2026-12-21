@@ -20,7 +20,7 @@ from rover_voice.config import (
     PARTIAL_MIN_SPEECH_S,
     QUIT_PHRASES,
 )
-from rover_voice.events import Ignored, Status
+from rover_voice.events import Ignored, Partial, Status
 from rover_voice.nlu.parser import Intent, normalize
 from rover_voice.nlu.spotter import spot_command
 from rover_voice.session import RoverSession
@@ -49,6 +49,7 @@ class LiveDecoder:
         self._committed_intent: Intent | None = None
         self._last_partial = 0.0
         self._hold_decoded = False
+        self._last_partial_text = ""
 
     def feed(self, frame) -> bool:
         """Consume one frame. Return False when the session should end."""
@@ -69,6 +70,7 @@ class LiveDecoder:
         self._committed_intent = None
         self._last_partial = 0.0
         self._hold_decoded = False
+        self._last_partial_text = ""
         # Speech started a few frames before the gate opened.
         self._turn_started = time.monotonic() - 0.3
         if self.debug:
@@ -86,6 +88,9 @@ class LiveDecoder:
         text, elapsed_ms = self._transcribe(self.segmenter.preview())
         if not text:
             return True
+        if text != self._last_partial_text:
+            self._last_partial_text = text
+            self.events.emit(Partial(text))
         if self.session.allow_quit and normalize(text) in QUIT_PHRASES:
             return self._dispatch(text, elapsed_ms)
         spotted = spot_command(
