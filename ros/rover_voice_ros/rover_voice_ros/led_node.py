@@ -36,7 +36,11 @@ class LedNode(Node):
         ok = self.client.fill(rgb)
         what = f"{label} -> {name}" if label else name
         text = f"led {what}: {'ok via ' + str(self.client.host) if ok else 'ledd did not answer'}"
-        (self.get_logger().info if ok else self.get_logger().warning)(text)
+        # Two call sites: rclpy rejects one site that logs at different severities.
+        if ok:
+            self.get_logger().info(text)
+        else:
+            self.get_logger().warning(text)
         self.status_pub.publish(String(data=text))
 
 
