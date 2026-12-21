@@ -70,6 +70,11 @@ parser = CommandParser()
         ("touch", Intent.FETCH),
         ("catch", Intent.FETCH),
         ("fetched", Intent.FETCH),
+        ("hammer", Intent.FETCH),
+        ("Hammer.", Intent.FETCH),
+        ("the hammer", Intent.FETCH),
+        ("rock hammer", Intent.FETCH),
+        ("rock pick", Intent.FETCH),
     ],
 )
 def test_spec_commands(text, intent):
@@ -162,7 +167,7 @@ def test_stop_following_is_stay():
     assert result.intent is Intent.STAY
 
 
-@pytest.mark.parametrize("text", ["patch the tire", "touch the wall", "I will catch it", "a sketch of it"])
+@pytest.mark.parametrize("text", ["patch the tire", "touch the wall", "I will catch it", "a sketch of it", "hammer time at noon", "my hammer is broken"])
 def test_fetch_aliases_only_apply_to_the_lone_word(text):
     assert parser.parse(text).kind != "command"
 

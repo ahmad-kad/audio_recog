@@ -170,6 +170,14 @@ _BARE_HOMOPHONES = {
     "fetching": "fetch",
     "etch": "fetch",
     "sketch": "fetch",
+    # The tool by itself means "fetch the hammer".
+    "hammer": "fetch",
+    "the hammer": "fetch",
+    "a hammer": "fetch",
+    "rock hammer": "fetch",
+    "the rock hammer": "fetch",
+    "rock pick": "fetch",
+    "the rock pick": "fetch",
 }
 
 
